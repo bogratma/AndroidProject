@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -40,7 +39,8 @@ import com.simpleplayer.ui.theme.ScreenSizes
 fun TrackItem(
     track: Track,
     onClick: () -> Unit,
-    onOpenDetail: () -> Unit = {}
+    onOpenDetail: () -> Unit = {},
+    isFavorite: Boolean = false
 
 ) {
     Card(
@@ -80,6 +80,14 @@ fun TrackItem(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+
+                if (isFavorite) {
+                    Text(
+                        text = stringResource(R.string.favorite_track),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
             }
 
             FilledIconButton(
@@ -102,8 +110,7 @@ fun TrackItem(
 fun SearchField(
     query: String,
     onQueryChange: (String) -> Unit,
-    onSearch: () -> Unit,
-    enabled: Boolean = true
+    trailingIcon: (@Composable () -> Unit)? = null
 ) {
     val description = stringResource(R.string.search_hint)
 
@@ -127,15 +134,9 @@ fun SearchField(
                 contentDescription = stringResource(R.string.search_icon)
             )
         },
+        trailingIcon = trailingIcon,
         keyboardOptions = KeyboardOptions(
             imeAction = ImeAction.Search
-        ),
-        keyboardActions = KeyboardActions(
-            onSearch = {
-                if (query.isNotBlank()) {
-                    onSearch()
-                }
-            }
         ),
         shape = CircleShape,
         colors = TextFieldDefaults.colors(
@@ -145,8 +146,7 @@ fun SearchField(
                 MaterialTheme.colorScheme.surfaceContainer,
             focusedIndicatorColor = Color.Transparent,
             unfocusedIndicatorColor = Color.Transparent
-        ),
-        enabled = enabled
+        )
     )
 }
 
@@ -177,22 +177,10 @@ fun SearchFieldPreview() {
     var text by remember {
         mutableStateOf("")
     }
-    var result by remember {
-        mutableStateOf("")
-    }
-
     MusicTheme {
-        Column {
-            SearchField(
-                query = text,
-                onQueryChange = { newText ->
-                    text = newText
-                },
-                onSearch = {
-                    result = "Ищем: $text"
-                }
-            )
-            Text(result)
-        }
+        SearchField(
+            query = text,
+            onQueryChange = { text = it }
+        )
     }
 }

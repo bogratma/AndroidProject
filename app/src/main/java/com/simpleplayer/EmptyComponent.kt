@@ -21,7 +21,7 @@ import com.simpleplayer.ui.theme.ScreenSizes
 
 @Composable
 fun EmptyContent(
-    onReset: () -> Unit
+    onReset: (() -> Unit)? = null
 ) {
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -50,22 +50,22 @@ fun EmptyContent(
         }
 
         Text(
-            text = stringResource(R.string.empty_title),
+            text = stringResource(if (onReset == null) R.string.empty_catalog_title else R.string.empty_title),
             style = MaterialTheme.typography.titleMedium,
             textAlign = TextAlign.Center
         )
 
         Text(
-            text = stringResource(R.string.empty_message),
+            text = stringResource(if (onReset == null) R.string.empty_catalog_message else R.string.empty_message),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center
         )
 
-        Button(
-            onClick = onReset
-        ) {
-            Text(stringResource(R.string.reset))
+        if (onReset != null) {
+            Button(onClick = onReset) {
+                Text(stringResource(R.string.reset))
+            }
         }
     }
 }

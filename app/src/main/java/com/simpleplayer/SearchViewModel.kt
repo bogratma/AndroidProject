@@ -3,113 +3,91 @@ package com.simpleplayer
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import kotlinx.coroutines.delay
+import java.io.IOException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
-import kotlin.time.Duration.Companion.milliseconds
 
+@OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
 class SearchViewModel(private val savedStateHandle: SavedStateHandle) : ViewModel() {
-    private val _uiState = MutableStateFlow(
-        SearchUiState(query = savedStateHandle.get<String>("query") ?: "")
-    )
+    val query: StateFlow<String> = savedStateHandle.getStateFlow("query", "")
 
-    val uiState: StateFlow<SearchUiState> = _uiState.asStateFlow()
-    private var lastSearchRequest = ""
-    init {
-        viewModelScope.launch {
-            TrackRepository.tracks.collect { tracks ->
-                _uiState.update { currentState ->
-                    if (
-                        currentState.result is SearchResult.Content ||
-                        currentState.result == SearchResult.Empty
-                    ) {
-                        val foundTracks = tracks.filter { track ->
-                            track.title.contains(
-                                lastSearchRequest,
-                                ignoreCase = true
-                            ) || track.artist.contains(
-                                lastSearchRequest,
-                                ignoreCase = true
-                            )
-                        }
+    private val sortAscending = savedStateHandle.getStateFlow("sortAscending", true)
+    private val retryCount = MutableStateFlow(0)
+    private val message = MutableStateFlow<String?>(null)
 
-                        currentState.copy(
-                            result = if (foundTracks.isEmpty()) {
-                                SearchResult.Empty
-                            } else {
-                                SearchResult.Content(foundTracks)
-                            }
-                        )
+    private val searchParams = combine(
+        query
+            .map { it.trim() }
+            .debounce { if (it.isEmpty()) 0L else 300L }
+            .distinctUntilChanged(),
+        sortAscending
+    ) { request, ascending ->
+        SearchParams(request, ascending)
+    }
+
+    private val searchResult = combine(searchParams, retryCount) { params, _ -> params }
+        .flatMapLatest { params ->
+            TrackRepository.search(params.query, params.ascending)
+                .onStart { emit(SearchResult.Loading) }
+                .catch { error ->
+                    if (error is IOException) {
+                        emit(SearchResult.Error)
                     } else {
-                        currentState
+                        throw error
                     }
                 }
-            }
         }
-    }
+
+    val uiState: StateFlow<SearchUiState> = combine(
+        query, sortAscending, searchResult, message
+    ) { text, ascending, result, playbackMessage ->
+        SearchUiState(
+            query = text,
+            result = result,
+            message = playbackMessage,
+            sortAscending = ascending
+        )
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = SearchUiState(query = query.value, sortAscending = sortAscending.value)
+    )
+
     fun onQueryChange(newQuery: String) {
         savedStateHandle["query"] = newQuery
-
-        _uiState.update { currentState ->
-            currentState.copy(query = newQuery)
-        }
     }
 
-    fun search() {
-        val request = _uiState.value.query.trim()
+    fun toggleSortOrder() {
+        savedStateHandle["sortAscending"] = !sortAscending.value
+    }
 
-        if (request.isBlank() || _uiState.value.result == SearchResult.Loading) {
-            return
-        }
-        lastSearchRequest = request
-        _uiState.update { currentState ->
-            currentState.copy(result = SearchResult.Loading)
-        }
-
-        viewModelScope.launch {
-            delay(1000.milliseconds)
-
-            val foundTracks = TrackRepository.tracks.value.filter { track ->
-                track.title.contains(request, ignoreCase = true)
-                    || track.artist.contains(request, ignoreCase = true)
-            }
-
-            val newResult = when {
-                request.equals("error", ignoreCase = true) -> SearchResult.Error
-                foundTracks.isEmpty() -> SearchResult.Empty
-                else -> SearchResult.Content(foundTracks)
-            }
-
-            _uiState.update { currentState ->
-                currentState.copy(result = newResult)
-            }
-        }
+    fun retrySearch() {
+        retryCount.update { it + 1 }
     }
 
     fun resetSearch() {
-        lastSearchRequest = ""
-        savedStateHandle["query"] = ""
-
-        _uiState.update { currentState ->
-            currentState.copy(
-                query = "",
-                result = SearchResult.Content(TrackRepository.tracks.value)
-            )
-        }
+        onQueryChange("")
     }
 
     fun onPlayClick(track: Track) {
-        _uiState.update { currentState ->
-            currentState.copy(message = "Play: ${track.title}")
-        }
+        message.value = "Play: ${track.title}"
     }
 
     fun onMessageShow() {
-        _uiState.update { currentState ->
-            currentState.copy(message = null)
-        }
+        message.value = null
     }
+
+    private data class SearchParams(val query: String, val ascending: Boolean)
 }
