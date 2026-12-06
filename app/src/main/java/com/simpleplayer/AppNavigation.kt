@@ -21,6 +21,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -106,35 +107,22 @@ fun AppNavigation(
         entry<TrackDetail>(
             metadata = ListDetailSceneStrategy.detailPane()
         ) { route ->
-            val tracks by TrackRepository.tracks.collectAsStateWithLifecycle()
-            val track = tracks.find { track ->
-                track.id == route.trackId
+            CatalogTrack(route.trackId, goBack) { track ->
+                TrackDetailScreen(
+                    track = track,
+                    onBack = goBack,
+                    onEdit = {
+                        backStack.add(TrackEdit(trackId = route.trackId))
+                    },
+                    modifier = Modifier.safeDrawingPadding()
+                )
             }
-
-            TrackDetailScreen(
-                track = track,
-                onBack = goBack,
-                onEdit = {
-                    backStack.add(TrackEdit(trackId = route.trackId))
-                },
-                modifier = Modifier.safeDrawingPadding()
-            )
         }
 
         entry<TrackEdit>(
             metadata = ListDetailSceneStrategy.detailPane()
         ) { route ->
-            val track = TrackRepository.getTrackById(route.trackId)
-            if (track == null) {
-                Column(
-                    modifier = Modifier.safeDrawingPadding()
-                ) {
-                    Text("Трек не найден")
-                    TextButton(onClick = goBack) {
-                        Text("Назад")
-                    }
-                }
-            } else {
+            CatalogTrack(route.trackId, goBack) { track ->
                 var title by rememberSaveable(route.trackId) {
                     mutableStateOf(track.title)
                 }
@@ -208,5 +196,41 @@ fun AppNavigation(
             ),
             entryProvider = entries
         )
+    }
+}
+
+@Composable
+private fun CatalogTrack(
+    id: Int,
+    onBack: () -> Unit,
+    content: @Composable (Track) -> Unit
+) {
+    val catalog by TrackRepository.tracks.collectAsStateWithLifecycle()
+    val track = catalog[id]
+    var attempt by remember(id) { mutableStateOf(0) }
+    var error by remember(id, attempt) { mutableStateOf<SearchResult.Error?>(null) }
+
+    LaunchedEffect(id, attempt) {
+        if (TrackRepository.getTrackById(id) == null) {
+            try {
+                TrackRepository.loadTrack(id)
+            } catch (failure: CatalogException) {
+                error = SearchResult.Error(failure.error, failure.retryAtMillis)
+            }
+        }
+    }
+
+    if (track != null) {
+        content(track)
+    } else {
+        Column(modifier = Modifier.safeDrawingPadding().padding(ScreenSizes.gap)) {
+            TextButton(onClick = onBack) { Text(stringResource(R.string.catalog_back)) }
+            val failure = error
+            if (failure == null) {
+                Text(stringResource(R.string.loading))
+            } else {
+                CatalogErrorContent(error = failure, onRetry = { attempt++ })
+            }
+        }
     }
 }

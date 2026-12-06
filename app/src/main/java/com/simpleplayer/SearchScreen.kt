@@ -34,8 +34,8 @@ fun SearchScreen(
     onSortChange: () -> Unit,
     onRetry: () -> Unit,
     onReset: () -> Unit,
-    onPlayClick: (Track) -> Unit,
-    onOpenTrack: (Int) -> Unit = {}
+    onOpenTrack: (Int) -> Unit = {},
+    onLoadMore: () -> Unit = {}
 ) {
     BoxWithConstraints(
         modifier = Modifier.fillMaxSize().safeDrawingPadding()
@@ -105,10 +105,31 @@ fun SearchScreen(
                             items(result.tracks, key = { it.id }) { track ->
                                 TrackItem(
                                     track = track,
-                                    onClick = { onPlayClick(track) },
                                     onOpenDetail = { onOpenTrack(track.id) },
                                     isFavorite = track.id in result.favoriteIds
                                 )
+                            }
+                            if (result.canLoadMore) {
+                                item {
+                                    when {
+                                        result.loadingMore -> Text(
+                                            text = stringResource(R.string.loading),
+                                            modifier = Modifier.padding(ScreenSizes.smallGap)
+                                        )
+                                        result.nextPageError != null -> CatalogErrorContent(
+                                            error = result.nextPageError,
+                                            onRetry = onLoadMore,
+                                            onReload = onRetry,
+                                            append = true
+                                        )
+                                        else -> OutlinedButton(
+                                            onClick = onLoadMore,
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
+                                            Text(stringResource(R.string.catalog_load_more))
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
@@ -121,8 +142,10 @@ fun SearchScreen(
                         EmptyContent(onReset = onReset)
                     }
 
-                    SearchResult.Error -> {
-                        ErrorComponent(onRetry = onRetry)
+                    is SearchResult.Error -> {
+                        LazyColumn(modifier = Modifier.fillMaxWidth()) {
+                            item { CatalogErrorContent(error = result, onRetry = onRetry) }
+                        }
                     }
                 }
             }
@@ -139,8 +162,7 @@ private fun SearchPreviewContent(uiState: SearchUiState) {
                 onQueryChange = {},
                 onSortChange = {},
                 onRetry = {},
-                onReset = {},
-                onPlayClick = {}
+                onReset = {}
             )
         }
     }
@@ -189,7 +211,7 @@ fun SearchErrorPreview() {
     SearchPreviewContent(
         uiState = SearchUiState(
             query = "error",
-            result = SearchResult.Error
+            result = SearchResult.Error(CatalogError.Server)
         )
     )
 }
