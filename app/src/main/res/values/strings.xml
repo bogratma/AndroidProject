@@ -22,4 +22,13 @@
     <string name="results_count">Найдено треков: %1$d</string>
     <string name="play_track">Воспроизвести %1$s</string>
     <string name="close">Закрыть</string>
+    <string name="empty_catalog_message">Здесь появятся треки из вашей библиотеки</string>
+    <string name="empty_catalog_title">В библиотеке нет треков</string>
+    <string name="favorite_track">В избранном</string>
+    <string name="search_clear">Очистить поиск</string>
+    <string name="select_track">Выберите трек из списка</string>
+    <string name="share">Поделиться</string>
+    <string name="share_track">Поделиться треком</string>
+    <string name="sort_ascending">По названию ↑</string>
+    <string name="sort_descending">По названию ↓</string>
 </resources>
