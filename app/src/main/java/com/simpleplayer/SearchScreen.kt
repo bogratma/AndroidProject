@@ -35,7 +35,8 @@ fun SearchScreen(
     onRetry: () -> Unit,
     onReset: () -> Unit,
     onOpenTrack: (Int) -> Unit = {},
-    onLoadMore: () -> Unit = {}
+    onLoadMore: () -> Unit = {},
+    onPlayClick: (Track) -> Unit = {}
 ) {
     BoxWithConstraints(
         modifier = Modifier.fillMaxSize().safeDrawingPadding()
@@ -105,6 +106,7 @@ fun SearchScreen(
                             items(result.tracks, key = { it.id }) { track ->
                                 TrackItem(
                                     track = track,
+                                    onClick = { onPlayClick(track) },
                                     onOpenDetail = { onOpenTrack(track.id) },
                                     isFavorite = track.id in result.favoriteIds
                                 )

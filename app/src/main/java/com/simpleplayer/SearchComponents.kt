@@ -12,6 +12,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -37,8 +38,10 @@ import com.simpleplayer.ui.theme.ScreenSizes
 @Composable
 fun TrackItem(
     track: Track,
+    onClick: () -> Unit,
     onOpenDetail: () -> Unit = {},
     isFavorite: Boolean = false
+
 ) {
     Card(
         onClick = onOpenDetail,
@@ -85,6 +88,19 @@ fun TrackItem(
                         color = MaterialTheme.colorScheme.primary
                     )
                 }
+            }
+
+            FilledIconButton(
+                onClick = onClick,
+                modifier = Modifier.size(ScreenSizes.touch)
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_play_arrow),
+                    contentDescription = stringResource(
+                        R.string.play_track,
+                        track.title
+                    )
+                )
             }
         }
     }
@@ -146,7 +162,8 @@ fun TrackItemPreview() {
                 id = 1,
                 title = "Track 1",
                 artist = "Vlad"
-            )
+            ),
+            onClick = {}
         )
     }
 }
