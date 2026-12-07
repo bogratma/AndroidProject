@@ -68,8 +68,13 @@ internal interface JamendoApi {
     ): Response<JamendoResponse>
 }
 
-internal class JamendoDataSource private constructor(private val api: JamendoApi) {
-    suspend fun search(query: String, ascending: Boolean, offset: Int, limit: Int = 20): TrackPage {
+internal interface CatalogRemote {
+    suspend fun search(query: String, ascending: Boolean, offset: Int, limit: Int = 20): TrackPage
+    suspend fun track(id: Int): Track
+}
+
+internal class JamendoDataSource private constructor(private val api: JamendoApi) : CatalogRemote {
+    override suspend fun search(query: String, ascending: Boolean, offset: Int, limit: Int): TrackPage {
         val phrase = query.trim()
         val titleQuery = phrase.split(' ').maxByOrNull(String::length)?.takeIf(String::isNotEmpty)
         val order = if (ascending) "name_asc+id_asc" else "name_desc+id_asc"
@@ -96,7 +101,7 @@ internal class JamendoDataSource private constructor(private val api: JamendoApi
         }
     }
 
-    suspend fun track(id: Int): Track = read { api.tracks(null, null, 1, null, id) }
+    override suspend fun track(id: Int): Track = read { api.tracks(null, null, 1, null, id) }
         .let { response ->
             val rows = response.results ?: throw CatalogException(CatalogError.InvalidData)
             rows.map(JamendoTrack::toTrack).firstOrNull { it.id == id }

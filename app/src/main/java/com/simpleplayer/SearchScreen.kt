@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -15,6 +16,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -78,10 +80,23 @@ fun SearchScreen(
                 }
             )
 
-            if (!compact) {
-                OutlinedButton(onClick = onSortChange) {
-                    Text(sortLabel)
+            val content = uiState.result as? SearchResult.Content
+            if (content != null || uiState.result == SearchResult.Empty || uiState.result == SearchResult.EmptySearch) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(ScreenSizes.smallGap)
+                ) {
+                    if (!compact) {
+                        OutlinedButton(onClick = onSortChange) { Text(sortLabel) }
+                    }
+                    if (content?.refreshError == null) {
+                        TextButton(onClick = onRetry, enabled = !uiState.refreshing) {
+                            Text(stringResource(if (uiState.refreshing) R.string.loading else R.string.catalog_refresh))
+                        }
+                    }
                 }
+            } else if (!compact) {
+                OutlinedButton(onClick = onSortChange) { Text(sortLabel) }
             }
 
             Box(
@@ -102,6 +117,11 @@ fun SearchScreen(
                             modifier = Modifier.fillMaxSize(),
                             verticalArrangement = Arrangement.spacedBy(ScreenSizes.smallGap)
                         ) {
+                            if (result.stale || result.refreshError != null) {
+                                item {
+                                    CatalogCacheNotice(result.stale, result.refreshError, result.syncedAt, onRetry)
+                                }
+                            }
                             items(result.tracks, key = { it.id }) { track ->
                                 TrackItem(
                                     track = track,
@@ -131,6 +151,13 @@ fun SearchScreen(
                                     }
                                 }
                             }
+                        }
+                    }
+
+                    SearchResult.Offline -> {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(stringResource(R.string.catalog_offline))
+                            OutlinedButton(onClick = onRetry) { Text(stringResource(R.string.retry)) }
                         }
                     }
 

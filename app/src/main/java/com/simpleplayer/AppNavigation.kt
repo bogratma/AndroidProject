@@ -22,10 +22,12 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -36,6 +38,7 @@ import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import com.simpleplayer.ui.theme.ScreenSizes
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Composable
@@ -43,6 +46,9 @@ fun AppNavigation(
     deepLinkStack: List<NavKey>? = null,
     onDeepLinkHandled: () -> Unit = {}
 ) {
+    val context = LocalContext.current
+    val repository = remember(context) { TrackRepository.get(context) }
+    val scope = rememberCoroutineScope()
     val backStack = rememberNavBackStack(TrackList)
     val adaptiveInfo = currentWindowAdaptiveInfoV2()
     val listDetailStrategy = rememberListDetailSceneStrategy<NavKey>(
@@ -107,7 +113,7 @@ fun AppNavigation(
         entry<TrackDetail>(
             metadata = ListDetailSceneStrategy.detailPane()
         ) { route ->
-            CatalogTrack(route.trackId, goBack) { track ->
+            CatalogTrack(route.trackId, goBack, repository) { track ->
                 TrackDetailScreen(
                     track = track,
                     onBack = goBack,
@@ -122,7 +128,7 @@ fun AppNavigation(
         entry<TrackEdit>(
             metadata = ListDetailSceneStrategy.detailPane()
         ) { route ->
-            CatalogTrack(route.trackId, goBack) { track ->
+            CatalogTrack(route.trackId, goBack, repository) { track ->
                 var title by rememberSaveable(route.trackId) {
                     mutableStateOf(track.title)
                 }
@@ -138,13 +144,12 @@ fun AppNavigation(
                     onArtistChange = { artist = it },
                     onSave = {
                         if (title.isNotBlank() && artist.isNotBlank()) {
-                            TrackRepository.updateTrack(
-                                track.copy(
-                                    title = title.trim(),
-                                    artist = artist.trim()
+                            scope.launch {
+                                repository.updateLocalTrack(
+                                    track.copy(title = title.trim(), artist = artist.trim())
                                 )
-                            )
-                            goBack()
+                                if (backStack.lastOrNull() == route) goBack()
+                            }
                         }
                     },
                     onBack = goBack,
@@ -203,25 +208,25 @@ fun AppNavigation(
 private fun CatalogTrack(
     id: Int,
     onBack: () -> Unit,
+    repository: TrackRepository,
     content: @Composable (Track) -> Unit
 ) {
-    val catalog by TrackRepository.tracks.collectAsStateWithLifecycle()
-    val track = catalog[id]
+    val trackFlow = remember(repository, id) { repository.observeTrack(id) }
+    val track by trackFlow.collectAsStateWithLifecycle(initialValue = null)
     var attempt by remember(id) { mutableStateOf(0) }
     var error by remember(id, attempt) { mutableStateOf<SearchResult.Error?>(null) }
 
     LaunchedEffect(id, attempt) {
-        if (TrackRepository.getTrackById(id) == null) {
-            try {
-                TrackRepository.loadTrack(id)
-            } catch (failure: CatalogException) {
-                error = SearchResult.Error(failure.error, failure.retryAtMillis)
-            }
+        try {
+            repository.fetchTrackIfMissing(id)
+        } catch (failure: CatalogException) {
+            error = SearchResult.Error(failure.error, failure.retryAtMillis)
         }
     }
 
-    if (track != null) {
-        content(track)
+    val currentTrack = track
+    if (currentTrack != null) {
+        content(currentTrack)
     } else {
         Column(modifier = Modifier.safeDrawingPadding().padding(ScreenSizes.gap)) {
             TextButton(onClick = onBack) { Text(stringResource(R.string.catalog_back)) }
