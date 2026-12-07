@@ -1,9 +1,11 @@
 package com.simpleplayer
 
+import android.util.Log
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import java.io.IOException
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -15,6 +17,7 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -46,6 +49,11 @@ class SearchViewModel(private val savedStateHandle: SavedStateHandle) : ViewMode
                         emit(SearchResult.Error)
                     } else {
                         throw error
+                    }
+                }
+                .onCompletion { cause ->
+                    if (cause is CancellationException) {
+                        Log.d("Lab7Search", "Отменён поиск по запросу: ${params.query}")
                     }
                 }
         }
