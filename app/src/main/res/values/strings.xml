@@ -6,7 +6,7 @@
     <string name="search_hint">Название трека</string>
     <string name="search_description">Поиск по названию трека</string>
     <string name="error_title">Не удалось загрузить</string>
-    <string name="error_message">Нет соединения с интернетом</string>
+    <string name="error_message">Не удалось получить данные о треках</string>
     <string name="retry">Повторить</string>
     <string name="loading">Загружаем…</string>
     <string name="demo_section">Этот раздел пока не реализован</string>
@@ -21,5 +21,29 @@
 
     <string name="results_count">Найдено треков: %1$d</string>
     <string name="play_track">Воспроизвести %1$s</string>
+    <string name="play_track_message">Play: %1$s</string>
     <string name="close">Закрыть</string>
+    <string name="share">Поделиться</string>
+    <string name="share_track">Поделиться треком</string>
+    <string name="select_track">Выберите трек из списка</string>
+    <string name="empty_catalog_title">В библиотеке нет треков</string>
+    <string name="empty_catalog_message">Здесь появятся треки из вашей библиотеки</string>
+    <string name="sort_ascending">По названию ↑</string>
+    <string name="sort_descending">По названию ↓</string>
+    <string name="favorite_track">В избранном</string>
+    <string name="catalog_load_more">Загрузить ещё</string>
+    <string name="catalog_next_error">Не удалось загрузить следующую страницу</string>
+    <string name="catalog_configuration">Укажите Client ID Jamendo в настройках проекта и пересоберите приложение.</string>
+    <string name="catalog_unauthorized">Jamendo отклонил доступ. Проверьте Client ID в кабинете разработчика.</string>
+    <string name="catalog_authorize">Кабинет Jamendo</string>
+    <string name="catalog_not_found">Запрошенный трек или каталог не найден.</string>
+    <string name="catalog_conflict">Данные изменились. Обновите каталог.</string>
+    <string name="catalog_reload">Обновить</string>
+    <string name="catalog_rate_ready">Теперь можно повторить запрос.</string>
+    <string name="catalog_rate_limited">Слишком много запросов. Повтор станет доступен чуть позже.</string>
+    <string name="catalog_server">Сервис временно недоступен.</string>
+    <string name="catalog_timeout">Сервис не ответил вовремя.</string>
+    <string name="catalog_invalid">Не удалось прочитать данные каталога.</string>
+    <string name="catalog_unknown">Не удалось получить данные каталога.</string>
+    <string name="catalog_back">Назад</string>
 </resources>

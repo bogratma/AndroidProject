@@ -2,6 +2,9 @@ package com.simpleplayer
 
 import java.io.IOException
 import java.io.InterruptedIOException
+import java.net.HttpURLConnection.HTTP_BAD_GATEWAY
+import java.net.HttpURLConnection.HTTP_GATEWAY_TIMEOUT
+import java.net.HttpURLConnection.HTTP_UNAVAILABLE
 import java.net.SocketTimeoutException
 import java.text.SimpleDateFormat
 import java.util.Locale
@@ -10,8 +13,6 @@ import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
-import kotlinx.serialization.SerialName
-import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -21,94 +22,61 @@ import okhttp3.ResponseBody
 import retrofit2.Response
 import retrofit2.Retrofit
 import retrofit2.converter.kotlinx.serialization.asConverterFactory
-import retrofit2.http.GET
-import retrofit2.http.Headers
-import retrofit2.http.Query
 
-enum class CatalogError {
-    Configuration, Unauthorized, NotFound, Conflict, RateLimited, Server, Timeout, InvalidData, Connection, Unknown
-}
-
-internal class CatalogException(
-    val error: CatalogError,
-    val retryAtMillis: Long = 0
-) : Exception()
-
-internal data class TrackPage(val tracks: List<Track>, val nextOffset: Int?)
-
-@Serializable
-internal data class JamendoResponse(val headers: JamendoHeaders, val results: List<JamendoTrack>? = null)
-
-@Serializable
-internal data class JamendoHeaders(val code: Int, @SerialName("results_fullcount") val total: Int? = null)
-
-@Serializable
-internal data class JamendoTrack(
-    val id: String,
-    val name: String,
-    @SerialName("artist_name") val artist: String
-)
-
-internal fun JamendoTrack.toTrack(): Track {
-    val trackId = id.toIntOrNull()?.takeIf { it > 0 } ?: throw CatalogException(CatalogError.InvalidData)
-    if (name.isBlank() || artist.isBlank()) throw CatalogException(CatalogError.InvalidData)
-    return Track(trackId, name, artist)
-}
-
-internal interface JamendoApi {
-    @Headers("Accept: application/json")
-    @GET("tracks/?format=json")
-    suspend fun tracks(
-        @Query("namesearch") titleQuery: String?,
-        @Query("order") order: String?,
-        @Query("limit") limit: Int,
-        @Query("offset") offset: Int?,
-        @Query("id") id: Int? = null,
-        @Query("fullcount") fullCount: Boolean? = null
-    ): Response<JamendoResponse>
-}
+private const val RETRY_AFTER = "Retry-After"
+private const val RETRY_DELAY_MILLIS = 250L
+private const val DEFAULT_RATE_LIMIT_WAIT_MILLIS = 30_000L
+private const val MAX_ERROR_BODY_BYTES = 8_192L
 
 internal class JamendoDataSource private constructor(private val api: JamendoApi) {
     suspend fun search(query: String, ascending: Boolean, offset: Int, limit: Int = 20): TrackPage {
         val phrase = query.trim()
         val titleQuery = phrase.split(' ').maxByOrNull(String::length)?.takeIf(String::isNotEmpty)
         val order = if (ascending) "name_asc+id_asc" else "name_desc+id_asc"
-        var nextOffset = offset
+        var nextOffset: Int? = offset
         var total: Int? = null
-        while (true) {
+
+        while (nextOffset != null) {
+            val currentOffset = nextOffset
             val response = read {
                 api.tracks(
                     titleQuery = titleQuery,
                     order = order,
                     limit = limit,
-                    offset = nextOffset,
-                    fullCount = true.takeIf { nextOffset == 0 }
+                    offset = currentOffset,
+                    fullCount = true.takeIf { currentOffset == 0 }
                 )
             }
             val rows = response.results ?: throw CatalogException(CatalogError.InvalidData)
             total = response.headers.total ?: total
-            nextOffset += rows.size
-            val hasMore = rows.isNotEmpty() && (total?.let { nextOffset < it } ?: (rows.size == limit))
-            val tracks = rows.filter { it.name.contains(phrase, ignoreCase = true) }.map(JamendoTrack::toTrack)
-            if (tracks.isNotEmpty() || !hasMore) {
-                return TrackPage(tracks, nextOffset.takeIf { hasMore })
+            val followingOffset = currentOffset + rows.size
+            val hasMore = rows.isNotEmpty() &&
+                (total?.let { followingOffset < it } ?: (rows.size == limit))
+            nextOffset = followingOffset.takeIf { hasMore }
+
+            val matches = rows.filter { it.name.contains(phrase, ignoreCase = true) }
+            if (matches.isNotEmpty()) {
+                return TrackPage(matches.map(JamendoTrack::toTrack), nextOffset)
             }
         }
+
+        return TrackPage(emptyList(), nextOffset = null)
     }
 
-    suspend fun track(id: Int): Track = read { api.tracks(null, null, 1, null, id) }
-        .let { response ->
-            val rows = response.results ?: throw CatalogException(CatalogError.InvalidData)
-            rows.map(JamendoTrack::toTrack).firstOrNull { it.id == id }
-                ?: throw CatalogException(CatalogError.NotFound)
-        }
+    suspend fun track(id: Int): Track = read {
+        api.tracks(titleQuery = null, order = null, limit = 1, offset = null, id = id)
+    }.let { response ->
+        val rows = response.results ?: throw CatalogException(CatalogError.InvalidData)
+        rows.map(JamendoTrack::toTrack).firstOrNull { it.id == id }
+            ?: throw CatalogException(CatalogError.NotFound)
+    }
 
     private suspend fun read(request: suspend () -> Response<JamendoResponse>): JamendoResponse {
         val response = try {
             val first = request()
-            if (first.code() in setOf(502, 503, 504) && first.headers()["Retry-After"] == null) {
+            if (first.code() in retryableStatuses && first.headers()[RETRY_AFTER] == null) {
                 first.errorBody()?.close()
-                delay(250)
+                delay(RETRY_DELAY_MILLIS)
                 request()
             } else {
                 first
@@ -125,30 +93,23 @@ internal class JamendoDataSource private constructor(private val api: JamendoApi
             throw CatalogException(CatalogError.InvalidData)
         }
 
+        val retryAfter = response.headers()[RETRY_AFTER]
         if (!response.isSuccessful) {
-            val code = readJamendoErrorCode(response.errorBody())
-            val status = response.code()
-            val error = when (status) {
-                401, 403 -> CatalogError.Unauthorized
-                404 -> CatalogError.NotFound
-                409 -> CatalogError.Conflict
-                429 -> CatalogError.RateLimited
-                in 500..599 -> CatalogError.Server
-                else -> code?.let(::jamendoError) ?: CatalogError.Unknown
-            }
-            throw CatalogException(error, retryAt(error, response.headers()["Retry-After"]))
+            val error = httpCatalogError(response.code(), readJamendoErrorCode(response.errorBody()))
+            throw CatalogException(error, retryAt(error, retryAfter))
         }
 
         val body = response.body() ?: throw CatalogException(CatalogError.InvalidData)
-        if (body.headers.code != 0) {
-            val error = jamendoError(body.headers.code)
-            throw CatalogException(error, retryAt(error, response.headers()["Retry-After"]))
+        if (body.headers.code != JamendoCode.SUCCESS) {
+            val error = jamendoCatalogError(body.headers.code)
+            throw CatalogException(error, retryAt(error, retryAfter))
         }
         return body
     }
 
     companion object {
         private val json = Json { ignoreUnknownKeys = true }
+        private val retryableStatuses = setOf(HTTP_BAD_GATEWAY, HTTP_UNAVAILABLE, HTTP_GATEWAY_TIMEOUT)
 
         fun create(
             baseUrl: String = "https://api.jamendo.com/v3.0/",
@@ -163,20 +124,7 @@ internal class JamendoDataSource private constructor(private val api: JamendoApi
                 .callTimeout(timeoutMillis, TimeUnit.MILLISECONDS)
                 .connectTimeout(timeoutMillis, TimeUnit.MILLISECONDS)
                 .readTimeout(timeoutMillis, TimeUnit.MILLISECONDS)
-                .addInterceptor { chain ->
-                    val request = chain.request()
-                    if (request.url.host != base.host || request.url.port != base.port ||
-                        request.url.scheme != base.scheme
-                    ) {
-                        return@addInterceptor chain.proceed(request)
-                    }
-                    val url = request.url.newBuilder().addQueryParameter("client_id", clientId).build()
-                    val authorized = request.newBuilder().url(url)
-                    bearerToken()?.takeIf(String::isNotBlank)?.let {
-                        authorized.header("Authorization", "Bearer $it")
-                    }
-                    chain.proceed(authorized.build())
-                }
+                .addInterceptor(JamendoAuthInterceptor(base, clientId, bearerToken))
                 .build()
             val api = Retrofit.Builder()
                 .baseUrl(base)
@@ -191,22 +139,15 @@ internal class JamendoDataSource private constructor(private val api: JamendoApi
             return try {
                 body?.use {
                     val source = it.source()
-                    if (source.request(8_193)) return null
-                    json.decodeFromString<JamendoResponse>(source.readUtf8()).headers.code.takeIf { code -> code != 0 }
+                    if (source.request(MAX_ERROR_BODY_BYTES + 1)) return null
+                    json.decodeFromString<JamendoResponse>(source.readUtf8()).headers.code
+                        .takeIf { code -> code != JamendoCode.SUCCESS }
                 }
             } catch (_: IOException) {
                 null
             } catch (_: SerializationException) {
                 null
             }
-        }
-
-        private fun jamendoError(code: Int): CatalogError = when (code) {
-            5, 11, 12, 13 -> CatalogError.Unauthorized
-            6 -> CatalogError.RateLimited
-            7 -> CatalogError.NotFound
-            23 -> CatalogError.Conflict
-            else -> CatalogError.Unknown
         }
 
         private fun retryAt(error: CatalogError, header: String?): Long {
@@ -223,7 +164,7 @@ internal class JamendoDataSource private constructor(private val api: JamendoApi
                     }.parse(it)?.time
                 }.getOrNull()
             }
-            return date?.coerceAtLeast(now) ?: now + 30_000
+            return date?.coerceAtLeast(now) ?: now + DEFAULT_RATE_LIMIT_WAIT_MILLIS
         }
     }
 }
