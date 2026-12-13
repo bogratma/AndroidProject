@@ -4,6 +4,7 @@
     <string name="library">Библиотека</string>
     <string name="profile">Профиль</string>
     <string name="search_hint">Название трека</string>
+    <string name="search_clear">Очистить поиск</string>
     <string name="search_description">Поиск по названию трека</string>
     <string name="error_title">Не удалось загрузить</string>
     <string name="error_message">Не удалось получить данные о треках</string>

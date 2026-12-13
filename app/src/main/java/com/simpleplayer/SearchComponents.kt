@@ -14,6 +14,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
@@ -134,7 +135,21 @@ fun SearchField(
                 contentDescription = stringResource(R.string.search_icon)
             )
         },
-        trailingIcon = trailingIcon,
+        trailingIcon = if (query.isNotEmpty()) {
+            {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    trailingIcon?.invoke()
+                    IconButton(onClick = { onQueryChange("") }) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_close),
+                            contentDescription = stringResource(R.string.search_clear)
+                        )
+                    }
+                }
+            }
+        } else {
+            trailingIcon
+        },
         keyboardOptions = KeyboardOptions(
             imeAction = ImeAction.Search
         ),
