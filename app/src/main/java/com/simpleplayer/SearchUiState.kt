@@ -3,6 +3,7 @@ package com.simpleplayer
 sealed interface SearchResult {
     data object Loading : SearchResult
     data object Offline : SearchResult
+    data object QueryTooShort : SearchResult
 
     data class Content(
         val tracks: List<Track>,

@@ -97,6 +97,12 @@ internal class TrackRepository(
 
     fun observeTrack(id: Int) = local.observeTrack(id).map { it?.toTrack() }
 
+    suspend fun audioUrl(id: Int): String {
+        requireClientId()
+        return remote.track(id).audioUrl?.takeIf { it.startsWith("https://") }
+            ?: throw CatalogException(CatalogError.InvalidData)
+    }
+
     suspend fun fetchTrackIfMissing(id: Int) {
         if (local.hasTrack(id)) return
         requireClientId()

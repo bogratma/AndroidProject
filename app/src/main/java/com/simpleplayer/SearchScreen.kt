@@ -37,7 +37,9 @@ fun SearchScreen(
     onRetry: () -> Unit,
     onReset: () -> Unit,
     onOpenTrack: (Int) -> Unit = {},
-    onLoadMore: () -> Unit = {}
+    onLoadMore: () -> Unit = {},
+    playingId: Int? = null,
+    onPlayClick: (Int) -> Unit = {}
 ) {
     BoxWithConstraints(
         modifier = Modifier.fillMaxSize().safeDrawingPadding()
@@ -126,6 +128,8 @@ fun SearchScreen(
                                 TrackItem(
                                     track = track,
                                     onOpenDetail = { onOpenTrack(track.id) },
+                                    playing = playingId == track.id,
+                                    onPlayClick = { onPlayClick(track.id) },
                                     isFavorite = track.id in result.favoriteIds
                                 )
                             }
@@ -152,6 +156,10 @@ fun SearchScreen(
                                 }
                             }
                         }
+                    }
+
+                    SearchResult.QueryTooShort -> {
+                        Text(stringResource(R.string.search_min_length))
                     }
 
                     SearchResult.Offline -> {

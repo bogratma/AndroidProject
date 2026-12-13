@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -38,7 +39,11 @@ class SearchViewModel(application: Application, private val savedStateHandle: Sa
     private val catalogState = combine(catalogQuery, observeNetwork(application)) { params, online ->
         params to online
     }.flatMapLatest { (params, online) ->
-        observeCatalog(params, online).map { result -> params.ascending to result }
+        if (params.text.length == 1) {
+            flowOf(params.ascending to SearchResult.QueryTooShort)
+        } else {
+            observeCatalog(params, online).map { result -> params.ascending to result }
+        }
     }
 
     val uiState = combine(query, catalogState) { text, (ascending, result) ->
@@ -126,6 +131,8 @@ class SearchViewModel(application: Application, private val savedStateHandle: Sa
     fun onQueryChange(newQuery: String) {
         savedStateHandle["query"] = newQuery
     }
+
+    suspend fun audioUrl(id: Int) = repository.audioUrl(id)
 
     fun toggleSortOrder() {
         viewModelScope.launch { settings.toggleSort() }

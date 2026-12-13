@@ -1,0 +1,6 @@
+package com.simpleplayer
+
+internal interface CatalogRemote {
+    suspend fun search(query: String, ascending: Boolean, offset: Int, limit: Int = 20): TrackPage
+    suspend fun track(id: Int): Track
+}

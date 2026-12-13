@@ -12,7 +12,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
@@ -38,7 +40,9 @@ import com.simpleplayer.ui.theme.ScreenSizes
 fun TrackItem(
     track: Track,
     onOpenDetail: () -> Unit = {},
-    isFavorite: Boolean = false
+    isFavorite: Boolean = false,
+    playing: Boolean = false,
+    onPlayClick: () -> Unit = {}
 ) {
     Card(
         onClick = onOpenDetail,
@@ -86,6 +90,15 @@ fun TrackItem(
                     )
                 }
             }
+
+            FilledIconButton(onClick = onPlayClick) {
+                Icon(
+                    painterResource(if (playing) R.drawable.ic_pause else R.drawable.ic_play_arrow),
+                    contentDescription = stringResource(
+                        if (playing) R.string.pause_track else R.string.play_track, track.title
+                    )
+                )
+            }
         }
     }
 }
@@ -118,7 +131,21 @@ fun SearchField(
                 contentDescription = stringResource(R.string.search_icon)
             )
         },
-        trailingIcon = trailingIcon,
+        trailingIcon = if (query.isNotEmpty()) {
+            {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    trailingIcon?.invoke()
+                    IconButton(onClick = { onQueryChange("") }) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_close),
+                            contentDescription = stringResource(R.string.search_clear)
+                        )
+                    }
+                }
+            }
+        } else {
+            trailingIcon
+        },
         keyboardOptions = KeyboardOptions(
             imeAction = ImeAction.Search
         ),
