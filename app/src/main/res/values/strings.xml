@@ -50,6 +50,7 @@
     <string name="catalog_unknown">Не удалось получить данные каталога.</string>
     <string name="catalog_back">Назад</string>
     <string name="catalog_refresh">Обновить</string>
+    <string name="offline_status">Офлайн</string>
     <string name="catalog_offline">Нет сети и сохранённых треков</string>
     <string name="catalog_stale">Показаны сохранённые данные. Они могут быть устаревшими.</string>
     <string name="catalog_last_sync">Последнее обновление: %1$s</string>

@@ -140,18 +140,22 @@ internal class TrackRepository(
 
 internal fun observeNetwork(context: Context) = callbackFlow {
     val connectivity = context.getSystemService(ConnectivityManager::class.java)
-    fun reportNetwork() {
-        val caps = connectivity.getNetworkCapabilities(connectivity.activeNetwork)
-        trySend(caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true)
+    fun reportNetwork(capabilities: NetworkCapabilities?) {
+        val online = capabilities?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true &&
+            capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+        trySend(online)
     }
+
     val callback = object : ConnectivityManager.NetworkCallback() {
-        override fun onAvailable(network: Network) = reportNetwork()
-        override fun onLost(network: Network) = reportNetwork()
+        override fun onLost(network: Network) {
+            reportNetwork(null)
+        }
+
         override fun onCapabilitiesChanged(network: Network, networkCapabilities: NetworkCapabilities) {
-            reportNetwork()
+            reportNetwork(networkCapabilities)
         }
     }
+    reportNetwork(connectivity.getNetworkCapabilities(connectivity.activeNetwork))
     connectivity.registerDefaultNetworkCallback(callback)
-    reportNetwork()
     awaitClose { connectivity.unregisterNetworkCallback(callback) }
 }.distinctUntilChanged()

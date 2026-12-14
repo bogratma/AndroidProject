@@ -119,7 +119,6 @@ class CatalogDatabaseTest {
                 observer.cancelAndJoin()
             }
 
-            // Abort the final write after the artist and track were inserted.
             database.openHelper.writableDatabase.execSQL("""
                 CREATE TRIGGER reject_test_page BEFORE INSERT ON catalog_entries
                 WHEN NEW.trackId = 43 BEGIN SELECT RAISE(ABORT, 'test failure'); END

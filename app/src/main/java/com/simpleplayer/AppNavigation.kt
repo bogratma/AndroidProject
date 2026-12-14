@@ -2,13 +2,17 @@ package com.simpleplayer
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
@@ -48,6 +52,8 @@ fun AppNavigation(
 ) {
     val context = LocalContext.current
     val repository = remember(context) { TrackRepository.get(context) }
+    val network = remember(context) { observeNetwork(context.applicationContext) }
+    val online by network.collectAsStateWithLifecycle(initialValue = true)
     val scope = rememberCoroutineScope()
     val backStack = rememberNavBackStack(TrackList)
     val adaptiveInfo = currentWindowAdaptiveInfoV2()
@@ -169,21 +175,42 @@ fun AppNavigation(
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {
-            if (currentRoute !is TrackEdit) {
-                BottomNavigationBar(
-                    selectedTab = selectedTab,
-                    onSelectTab = { tab ->
-                        if (currentRoute != tab) {
-                            while (backStack.size > 1) {
-                                backStack.removeLastOrNull()
-                            }
+            Column {
+                if (!online) {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+                    ) {
+                        val textModifier = if (currentRoute is TrackEdit) {
+                            Modifier.navigationBarsPadding()
+                        } else {
+                            Modifier
+                        }
+                        Text(
+                            text = stringResource(R.string.offline_status),
+                            modifier = textModifier.padding(vertical = ScreenSizes.smallGap),
+                            style = MaterialTheme.typography.labelMedium,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                }
+                if (currentRoute !is TrackEdit) {
+                    BottomNavigationBar(
+                        selectedTab = selectedTab,
+                        onSelectTab = { tab ->
+                            if (currentRoute != tab) {
+                                while (backStack.size > 1) {
+                                    backStack.removeLastOrNull()
+                                }
 
-                            if (tab != TrackList) {
-                                backStack.add(tab)
+                                if (tab != TrackList) {
+                                    backStack.add(tab)
+                                }
                             }
                         }
-                    }
-                )
+                    )
+                }
             }
         }
     ) { innerPadding ->
