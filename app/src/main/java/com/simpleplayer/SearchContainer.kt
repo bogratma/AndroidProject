@@ -36,7 +36,8 @@ fun SearchContainer(
         SearchScreen(
             uiState = uiState,
             onQueryChange = searchViewModel::onQueryChange,
-            onSearch = searchViewModel::search,
+            onSortChange = searchViewModel::toggleSortOrder,
+            onRetry = searchViewModel::retrySearch,
             onReset = searchViewModel::resetSearch,
             onPlayClick = searchViewModel::onPlayClick,
             onOpenTrack = onOpenTrack
