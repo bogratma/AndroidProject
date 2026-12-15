@@ -39,10 +39,10 @@ import com.simpleplayer.ui.theme.ScreenSizes
 @Composable
 fun TrackItem(
     track: Track,
-    onClick: () -> Unit,
     onOpenDetail: () -> Unit = {},
-    isFavorite: Boolean = false
-
+    isFavorite: Boolean = false,
+    playing: Boolean = false,
+    onPlayClick: () -> Unit = {}
 ) {
     Card(
         onClick = onOpenDetail,
@@ -91,15 +91,11 @@ fun TrackItem(
                 }
             }
 
-            FilledIconButton(
-                onClick = onClick,
-                modifier = Modifier.size(ScreenSizes.touch)
-            ) {
+            FilledIconButton(onClick = onPlayClick) {
                 Icon(
-                    painter = painterResource(R.drawable.ic_play_arrow),
+                    painterResource(if (playing) R.drawable.ic_pause else R.drawable.ic_play_arrow),
                     contentDescription = stringResource(
-                        R.string.play_track,
-                        track.title
+                        if (playing) R.string.pause_track else R.string.play_track, track.title
                     )
                 )
             }
@@ -177,8 +173,7 @@ fun TrackItemPreview() {
                 id = 1,
                 title = "Track 1",
                 artist = "Vlad"
-            ),
-            onClick = {}
+            )
         )
     }
 }

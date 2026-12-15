@@ -3,7 +3,8 @@ package com.simpleplayer
 data class Track(
     val id: Int,
     val title: String,
-    val artist: String
+    val artist: String,
+    val audioUrl: String? = null
 )
 
 val demoTracks = listOf(

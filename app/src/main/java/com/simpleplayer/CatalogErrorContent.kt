@@ -75,3 +75,29 @@ internal fun CatalogErrorContent(
         }
     }
 }
+
+@Composable
+internal fun CatalogCacheNotice(
+    stale: Boolean,
+    error: SearchResult.Error?,
+    syncedAt: Long?,
+    onRetry: () -> Unit
+) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    Column(verticalArrangement = Arrangement.spacedBy(ScreenSizes.smallGap)) {
+        if (error != null) {
+            CatalogErrorContent(error = error, onRetry = onRetry)
+        }
+        if (stale) {
+            Text(stringResource(R.string.catalog_stale), style = MaterialTheme.typography.bodySmall)
+        }
+        if (syncedAt != null) {
+            val formatted = android.text.format.DateUtils.formatDateTime(
+                context,
+                syncedAt,
+                android.text.format.DateUtils.FORMAT_SHOW_DATE or android.text.format.DateUtils.FORMAT_SHOW_TIME
+            )
+            Text(stringResource(R.string.catalog_last_sync, formatted), style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}

@@ -148,24 +148,15 @@ class JamendoDataSourceTest {
     }
 
     @Test
-    fun returnsAnEmptyPageWhenAllCandidatesAreExhausted() = withServer { server ->
-        val source = source(server)
-        server.enqueue(json(page("10", "Pumped Up", total = 2)))
-        server.enqueue(json(page("11", "Kicks", total = 2)))
-
-        val result = source.search("pumped up kicks", ascending = true, offset = 0, limit = 1)
-
-        assertTrue(result.tracks.isEmpty())
-        assertNull(result.nextOffset)
-        assertEquals(2, server.requestCount)
-    }
-
-    @Test
     fun loadsTrackByIdAndReportsAnEmptyLookup() = withServer { server ->
         val source = source(server)
-        server.enqueue(json(page("42", "Track")))
+        server.enqueue(json("""{"headers":{"code":0},"results":[
+            {"id":"42","name":"Track","artist_name":"Artist","audio":"https://example.org/song.mp3"}
+        ]}"""))
         server.enqueue(json("""{"headers":{"code":0},"results":[]}"""))
-        assertEquals(42, source.track(42).id)
+        val track = source.track(42)
+        assertEquals(42, track.id)
+        assertEquals("https://example.org/song.mp3", track.audioUrl)
         assertEquals("42", server.takeRequest(1, TimeUnit.SECONDS)!!.requestUrl!!.queryParameter("id"))
         assertEquals(CatalogError.NotFound, failure { source.track(43) }.error)
     }

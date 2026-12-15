@@ -28,8 +28,8 @@ private const val RETRY_DELAY_MILLIS = 250L
 private const val DEFAULT_RATE_LIMIT_WAIT_MILLIS = 30_000L
 private const val MAX_ERROR_BODY_BYTES = 8_192L
 
-internal class JamendoDataSource private constructor(private val api: JamendoApi) {
-    suspend fun search(query: String, ascending: Boolean, offset: Int, limit: Int = 20): TrackPage {
+internal class JamendoDataSource private constructor(private val api: JamendoApi) : CatalogRemote {
+    override suspend fun search(query: String, ascending: Boolean, offset: Int, limit: Int): TrackPage {
         val phrase = query.trim()
         val titleQuery = phrase.split(' ').maxByOrNull(String::length)?.takeIf(String::isNotEmpty)
         val order = if (ascending) "name_asc+id_asc" else "name_desc+id_asc"
@@ -63,7 +63,7 @@ internal class JamendoDataSource private constructor(private val api: JamendoApi
         return TrackPage(emptyList(), nextOffset = null)
     }
 
-    suspend fun track(id: Int): Track = read {
+    override suspend fun track(id: Int): Track = read {
         api.tracks(titleQuery = null, order = null, limit = 1, offset = null, id = id)
     }.let { response ->
         val rows = response.results ?: throw CatalogException(CatalogError.InvalidData)

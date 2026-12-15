@@ -1,20 +1,20 @@
 package com.simpleplayer
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
+import android.widget.Toast
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.LifecycleStartEffect
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 
@@ -24,31 +24,73 @@ fun SearchContainer(
     onOpenTrack: (Int) -> Unit = {}
 ) {
     val uiState by searchViewModel.uiState.collectAsStateWithLifecycle()
-    val snackbarHostState = remember { SnackbarHostState() }
-    var selectedForPlay by remember { mutableStateOf<Track?>(null) }
+    val context = LocalContext.current
+    val player = remember {
+        ExoPlayer.Builder(context).setAudioAttributes(AudioAttributes.DEFAULT, true).build()
+    }
+    var playingId by remember { mutableStateOf<Int?>(null) }
 
-    val playMessage = selectedForPlay?.let { stringResource(R.string.play_track_message, it.title) }
-
-    LaunchedEffect(playMessage) {
-        val message = playMessage ?: return@LaunchedEffect
-        snackbarHostState.showSnackbar(message)
-        selectedForPlay = null
+    fun playbackError() {
+        playingId = null
+        player.clearMediaItems()
+        Toast.makeText(context, R.string.play_error, Toast.LENGTH_SHORT).show()
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
-        SearchScreen(
-            uiState = uiState,
-            onQueryChange = searchViewModel::onQueryChange,
-            onSortChange = searchViewModel::toggleSortOrder,
-            onRetry = searchViewModel::retrySearch,
-            onLoadMore = searchViewModel::loadNextPage,
-            onReset = searchViewModel::resetSearch,
-            onOpenTrack = onOpenTrack,
-            onPlayClick = { selectedForPlay = it }
-        )
-        SnackbarHost(
-            hostState = snackbarHostState,
-            modifier = Modifier.align(Alignment.BottomCenter).safeDrawingPadding().imePadding()
-        )
+    DisposableEffect(player) {
+        player.addListener(object : Player.Listener {
+            override fun onPlaybackStateChanged(state: Int) {
+                if (state == Player.STATE_ENDED) playingId = null
+            }
+
+            override fun onPlayerError(error: PlaybackException) = playbackError()
+
+            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                if (!playWhenReady) playingId = null
+            }
+        })
+        onDispose { player.release() }
     }
+
+    LifecycleStartEffect(player) {
+        onStopOrDispose {
+            playingId = null
+            player.pause()
+        }
+    }
+
+    LaunchedEffect(playingId) {
+        val id = playingId
+        if (id == null) {
+            player.pause()
+            return@LaunchedEffect
+        }
+
+        if (player.currentMediaItem?.mediaId != id.toString()) {
+            player.stop()
+            player.clearMediaItems()
+            val url = try {
+                searchViewModel.audioUrl(id)
+            } catch (_: CatalogException) {
+                playbackError()
+                return@LaunchedEffect
+            }
+            player.setMediaItem(MediaItem.Builder().setMediaId(id.toString()).setUri(url).build())
+            player.prepare()
+        } else if (player.playbackState == Player.STATE_ENDED) {
+            player.seekTo(0)
+        }
+        player.play()
+    }
+
+    SearchScreen(
+        uiState = uiState,
+        onQueryChange = searchViewModel::onQueryChange,
+        onSortChange = searchViewModel::toggleSortOrder,
+        onRetry = searchViewModel::retrySearch,
+        onLoadMore = searchViewModel::loadNextPage,
+        onReset = searchViewModel::resetSearch,
+        onOpenTrack = onOpenTrack,
+        playingId = playingId,
+        onPlayClick = { id -> playingId = if (playingId == id) null else id }
+    )
 }
