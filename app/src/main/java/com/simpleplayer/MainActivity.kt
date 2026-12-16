@@ -13,6 +13,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.navigation3.runtime.NavKey
+import com.simpleplayer.navigation.AppNavigation
+import com.simpleplayer.navigation.getDeepLinkStack
 import com.simpleplayer.ui.theme.MusicTheme
 
 class MainActivity : ComponentActivity() {

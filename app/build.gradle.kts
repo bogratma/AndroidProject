@@ -4,6 +4,7 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.ksp)
 }
 
 val jamendoClientId = providers.gradleProperty("jamendoClientId")
@@ -15,6 +16,10 @@ val jamendoClientId = providers.gradleProperty("jamendoClientId")
     .trim()
 require(jamendoClientId.isEmpty() || jamendoClientId.matches(Regex("[A-Za-z0-9_-]+"))) {
     "Invalid jamendoClientId"
+}
+
+ksp {
+    arg("room.schemaLocation", file("schemas").path)
 }
 
 android {
@@ -52,6 +57,7 @@ android {
 }
 
 dependencies {
+    implementation(libs.androidx.media3.exoplayer)
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.compose.material3)
@@ -67,6 +73,10 @@ dependencies {
     implementation(libs.androidx.lifecycle.viewmodel.navigation3)
     implementation(libs.androidx.adaptive.navigation3)
     implementation(libs.okhttp)
+    implementation(libs.androidx.room.runtime)
+    implementation(libs.androidx.room.ktx)
+    implementation(libs.androidx.datastore.preferences)
+    ksp(libs.androidx.room.compiler)
     implementation(libs.retrofit)
     implementation(libs.retrofit.kotlinx.serialization)
     implementation(libs.kotlinx.serialization.json)
