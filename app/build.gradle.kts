@@ -74,6 +74,7 @@ dependencies {
     implementation(libs.androidx.adaptive.navigation3)
     implementation(libs.okhttp)
     implementation(libs.androidx.room.runtime)
+    implementation(libs.androidx.work.runtime)
     implementation(libs.androidx.room.ktx)
     implementation(libs.androidx.datastore.preferences)
     ksp(libs.androidx.room.compiler)

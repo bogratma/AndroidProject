@@ -1,7 +1,6 @@
 package com.simpleplayer.data.repository
 
 import android.content.Context
-import androidx.room.Room
 import androidx.room.withTransaction
 import com.simpleplayer.BuildConfig
 import com.simpleplayer.data.local.CachedTrack
@@ -63,8 +62,11 @@ internal class TrackRepository(
         }
     }
 
-    suspend fun refresh(query: CatalogQuery) = pageLock.withLock {
-        writePage(query, previous = null)
+    suspend fun refresh(
+        query: CatalogQuery,
+        onPageLoaded: suspend () -> Unit = {}
+    ) = pageLock.withLock {
+        writePage(query, previous = null, onPageLoaded = onPageLoaded)
     }
 
     suspend fun loadNext(query: CatalogQuery) = pageLock.withLock {
@@ -72,9 +74,14 @@ internal class TrackRepository(
         if (previous?.nextOffset != null) writePage(query, previous)
     }
 
-    private suspend fun writePage(query: CatalogQuery, previous: CatalogSearchEntity?) {
+    private suspend fun writePage(
+        query: CatalogQuery,
+        previous: CatalogSearchEntity?,
+        onPageLoaded: suspend () -> Unit = {}
+    ) {
         requireClientId()
         val page = remote.search(query.text, query.ascending, previous?.nextOffset ?: 0)
+        onPageLoaded()
         database.withTransaction {
             storeTracks(page.tracks)
             local.upsertSearch(CatalogSearchEntity(query.key, previous?.syncedAt ?: now(), page.nextOffset))
@@ -119,9 +126,7 @@ internal class TrackRepository(
 
         fun get(context: Context): TrackRepository = instance ?: synchronized(this) {
             instance ?: TrackRepository(
-                database = Room.databaseBuilder(
-                    context.applicationContext, CatalogDatabase::class.java, "catalog.db"
-                ).addMigrations(CatalogDatabase.MIGRATION_1_2).build(),
+                database = CatalogDatabase.get(context),
                 remote = JamendoDataSource.create(clientId = BuildConfig.JAMENDO_CLIENT_ID),
                 clientId = BuildConfig.JAMENDO_CLIENT_ID
             ).also { instance = it }

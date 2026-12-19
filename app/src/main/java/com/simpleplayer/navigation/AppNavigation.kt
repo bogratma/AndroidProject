@@ -52,6 +52,7 @@ import com.simpleplayer.navigation.routes.TrackEdit
 import com.simpleplayer.navigation.routes.TrackList
 import com.simpleplayer.ui.components.SecondaryTabScreen
 import com.simpleplayer.ui.search.SearchContainer
+import com.simpleplayer.ui.sync.LibraryScreen
 import com.simpleplayer.ui.search.components.CatalogErrorContent
 import com.simpleplayer.ui.search.state.SearchError
 import com.simpleplayer.ui.theme.ScreenSizes
@@ -179,7 +180,7 @@ fun AppNavigation(
             }
         }
         entry<Library> {
-            SecondaryTabScreen(title = stringResource(R.string.library))
+            LibraryScreen()
         }
 
         entry<Profile> {

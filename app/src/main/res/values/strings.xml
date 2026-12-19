@@ -55,4 +55,22 @@
     <string name="catalog_stale">Показаны сохранённые данные. Они могут быть устаревшими.</string>
     <string name="catalog_last_sync">Последнее обновление: %1$s</string>
     <string name="track_edit_local">Название и исполнитель сохраняются на этом устройстве.</string>
+    <string name="sync_title">Синхронизация каталога</string>
+    <string name="sync_description">При запуске обновится первая страница — %1$s</string>
+    <string name="sync_task_target">Задача — %1$s</string>
+    <string name="sync_general">Общий каталог</string>
+    <string name="sync_idle">Синхронизация ещё не запускалась</string>
+    <string name="sync_queued">Ожидание сети или запуска</string>
+    <string name="sync_running">Обновление каталога…</string>
+    <string name="sync_retrying">Ожидание повторной попытки</string>
+    <string name="sync_succeeded">Каталог обновлён</string>
+    <string name="sync_failed">Не удалось обновить каталог</string>
+    <string name="sync_cancelled">Синхронизация отменена</string>
+    <string name="sync_start">Синхронизировать</string>
+    <string name="sync_cancel">Отменить</string>
+    <string name="sync_progress">Прогресс: %1$d%%</string>
+    <string name="sync_attempt">Попытка %1$d из %2$d</string>
+    <string name="sync_error">Ошибка: %1$s</string>
+    <string name="sync_action_error">Не удалось изменить состояние задачи</string>
+    <string name="sync_channel">Синхронизация каталога</string>
 </resources>

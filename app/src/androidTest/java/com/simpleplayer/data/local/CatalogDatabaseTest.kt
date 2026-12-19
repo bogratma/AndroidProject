@@ -4,6 +4,8 @@ import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.simpleplayer.data.local.entity.TrackEditEntity
+import com.simpleplayer.data.local.entity.SyncTaskEntity
+import com.simpleplayer.data.sync.SyncStatus
 import com.simpleplayer.data.model.Track
 import com.simpleplayer.data.remote.CatalogError
 import com.simpleplayer.data.remote.CatalogException
@@ -48,11 +50,20 @@ class CatalogDatabaseTest {
             }
 
             Room.databaseBuilder(context, CatalogDatabase::class.java, name)
-                .addMigrations(CatalogDatabase.MIGRATION_1_2).build().useDatabase { database ->
+                .addMigrations(CatalogDatabase.MIGRATION_1_2, CatalogDatabase.MIGRATION_2_3, CatalogDatabase.MIGRATION_3_4).build().useDatabase { database ->
                     val track = database.catalog().observeTrack(42).first()
                     assertEquals(Track(42, "Night Jazz", "Artist"), track?.toTrack())
                     database.catalog().saveEdit(TrackEditEntity(42, "Local title", "Local artist"))
                     assertEquals("Local title", database.catalog().observeTrack(42).first()?.title)
+                    val dao = database.syncTasks()
+                    dao.insert(SyncTaskEntity("migration-test", 1, searchText = "rock", ascending = false))
+                    dao.update("migration-test", SyncStatus.RUNNING, 50, 1)
+                    assertEquals(50, dao.observe("migration-test").first()?.progress)
+                    assertEquals("rock", dao.find("migration-test")?.searchText)
+                    assertEquals(false, dao.find("migration-test")?.ascending)
+                    dao.finish("migration-test", SyncStatus.CANCELLED)
+                    dao.update("migration-test", SyncStatus.SUCCEEDED, 100, 1)
+                    assertEquals(SyncStatus.CANCELLED, dao.find("migration-test")?.status)
                 }
         } finally {
             context.deleteDatabase(name)
