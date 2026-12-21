@@ -18,6 +18,7 @@ import com.simpleplayer.ui.search.state.SearchLoading
 import com.simpleplayer.ui.search.state.SearchOffline
 import com.simpleplayer.ui.search.state.SearchQueryTooShort
 import com.simpleplayer.ui.search.state.SearchUiState
+import java.io.IOException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.channels.Channel
@@ -33,6 +34,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -46,7 +48,16 @@ class SearchViewModel(application: Application, private val savedStateHandle: Sa
     val query: StateFlow<String> = savedStateHandle.getStateFlow("query", "")
 
     private val catalogQuery = combine(
-        query.map(String::trim).debounce { if (it.isEmpty()) 0L else 300L }.distinctUntilChanged(),
+        query.map(String::trim).debounce { if (it.isEmpty()) 0L else 300L }.distinctUntilChanged()
+            .onEach { text ->
+                if (text.length >= 2) {
+                    try {
+                        settings.rememberSearch(text)
+                    } catch (_: IOException) {
+                        // Search still works if preferences cannot be saved.
+                    }
+                }
+            },
         settings.ascending
     ) { text, ascending -> CatalogQuery(text, ascending) }
 
