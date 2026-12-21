@@ -1,8 +1,8 @@
 package com.simpleplayer.data.remote.jamendo
 
-import com.simpleplayer.data.model.Track
-import com.simpleplayer.data.remote.CatalogError
-import com.simpleplayer.data.remote.CatalogException
+import com.simpleplayer.search.domain.Track
+import com.simpleplayer.search.domain.CatalogError
+import com.simpleplayer.search.domain.CatalogException
 import com.simpleplayer.data.remote.jamendo.dto.JamendoTrack
 
 internal fun JamendoTrack.toTrack(): Track {

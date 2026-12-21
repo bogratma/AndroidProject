@@ -1,6 +1,6 @@
 package com.simpleplayer.data.remote.jamendo
 
-import com.simpleplayer.data.remote.CatalogError
+import com.simpleplayer.search.domain.CatalogError
 import java.net.HttpURLConnection.HTTP_CONFLICT
 import java.net.HttpURLConnection.HTTP_FORBIDDEN
 import java.net.HttpURLConnection.HTTP_INTERNAL_ERROR

@@ -1,17 +1,21 @@
 package com.simpleplayer.data.local
 
 import androidx.room.Room
+import com.simpleplayer.search.domain.SearchTracksUseCase
+import com.simpleplayer.search.domain.TrackRepository
+import com.simpleplayer.data.settings.CatalogSettings
+import kotlinx.coroutines.flow.flowOf
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.simpleplayer.data.local.entity.TrackEditEntity
 import com.simpleplayer.data.local.entity.SyncTaskEntity
 import com.simpleplayer.data.sync.SyncStatus
-import com.simpleplayer.data.model.Track
-import com.simpleplayer.data.remote.CatalogError
-import com.simpleplayer.data.remote.CatalogException
-import com.simpleplayer.data.repository.CACHE_LIFETIME_MILLIS
-import com.simpleplayer.data.repository.CatalogQuery
-import com.simpleplayer.data.repository.TrackRepository
+import com.simpleplayer.search.domain.Track
+import com.simpleplayer.search.domain.CatalogError
+import com.simpleplayer.search.domain.CatalogException
+import com.simpleplayer.search.domain.CACHE_LIFETIME_MILLIS
+import com.simpleplayer.search.domain.CatalogQuery
+import com.simpleplayer.data.repository.DefaultTrackRepository
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -72,6 +76,23 @@ class CatalogDatabaseTest {
     }
 
     @Test
+    fun manualSearchGraphReadsSavedTracksOffline() = runBlocking {
+        Room.inMemoryDatabaseBuilder(context, CatalogDatabase::class.java).build().useDatabase { database ->
+            val remote = TestRemote()
+            val repository: TrackRepository = DefaultTrackRepository(database, remote, "test")
+            val settings = CatalogSettings(context)
+            val search = SearchTracksUseCase(repository, settings, flowOf(false))
+
+            repository.refresh(CatalogQuery("jazz", true))
+            val (query, online) = search.queries(flowOf("")).first()
+            val result = search(query, online).first()
+            assertEquals(listOf(42), result.tracks.map(Track::id))
+            assertEquals(null, result.nextOffset)
+            assertEquals(1, remote.requests)
+        }
+    }
+
+    @Test
     fun preservesCacheOnNetworkFailureAndRefreshesStaleData() = runBlocking {
         val name = "catalog-offline-test.db"
         val query = CatalogQuery("jazz", true)
@@ -80,7 +101,7 @@ class CatalogDatabaseTest {
         context.deleteDatabase(name)
         try {
             Room.databaseBuilder(context, CatalogDatabase::class.java, name).build().useDatabase { database ->
-                val repository = TrackRepository(database, fake, "test") { now }
+                val repository = DefaultTrackRepository(database, fake, "test") { now }
                 repository.refresh(query)
                 assertEquals(listOf(42), repository.observe(query).first().tracks.map(Track::id))
                 assertFalse(repository.observe(query).first().isStale(now))
@@ -91,7 +112,7 @@ class CatalogDatabaseTest {
             now += CACHE_LIFETIME_MILLIS
             fake.failure = CatalogException(CatalogError.Connection)
             Room.databaseBuilder(context, CatalogDatabase::class.java, name).build().useDatabase { database ->
-                val repository = TrackRepository(database, fake, "test") { now }
+                val repository = DefaultTrackRepository(database, fake, "test") { now }
                 val cache = repository.observe(query).first()
                 assertEquals(listOf(42), cache.tracks.map(Track::id))
                 assertTrue(cache.isStale(now))
@@ -120,7 +141,7 @@ class CatalogDatabaseTest {
     fun pageWritesAreAtomicAndRoomEmitsLocalEdits() = runBlocking {
         Room.inMemoryDatabaseBuilder(context, CatalogDatabase::class.java).build().useDatabase { database ->
             val fake = TestRemote()
-            val repository = TrackRepository(database, fake, "test")
+            val repository = DefaultTrackRepository(database, fake, "test")
             val query = CatalogQuery("", true)
             repository.refresh(query)
             val updates = Channel<List<Track>>(Channel.UNLIMITED)

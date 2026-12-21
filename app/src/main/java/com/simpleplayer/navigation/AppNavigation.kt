@@ -30,7 +30,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -41,10 +40,14 @@ import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import com.simpleplayer.R
-import com.simpleplayer.data.connectivity.observeNetwork
-import com.simpleplayer.data.model.Track
-import com.simpleplayer.data.remote.CatalogException
-import com.simpleplayer.data.repository.TrackRepository
+import com.simpleplayer.search.R as SearchR
+import com.simpleplayer.data.sync.SyncScheduler
+import com.simpleplayer.search.domain.SearchSettings
+import com.simpleplayer.ui.search.SearchViewModel
+import kotlinx.coroutines.flow.Flow
+import com.simpleplayer.search.domain.Track
+import com.simpleplayer.search.domain.CatalogException
+import com.simpleplayer.search.domain.TrackRepository
 import com.simpleplayer.navigation.routes.Library
 import com.simpleplayer.navigation.routes.Profile
 import com.simpleplayer.navigation.routes.TrackDetail
@@ -62,13 +65,15 @@ import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Composable
-fun AppNavigation(
+internal fun AppNavigation(
+    searchViewModel: SearchViewModel,
+    repository: TrackRepository,
+    scheduler: SyncScheduler,
+    settings: SearchSettings,
+    network: Flow<Boolean>,
     deepLinkStack: List<NavKey>? = null,
     onDeepLinkHandled: () -> Unit = {}
 ) {
-    val context = LocalContext.current
-    val repository = remember(context) { TrackRepository.get(context) }
-    val network = remember(context) { observeNetwork(context.applicationContext) }
     val online by network.collectAsStateWithLifecycle(initialValue = true)
     val scope = rememberCoroutineScope()
     val backStack = rememberNavBackStack(TrackList)
@@ -121,6 +126,7 @@ fun AppNavigation(
             )
         ) {
             SearchContainer(
+                searchViewModel = searchViewModel,
                 onOpenTrack = { trackId ->
                     if (backStack.lastOrNull() != TrackEdit(trackId)) {
                         while (backStack.lastOrNull().let { it is TrackDetail || it is TrackEdit }) {
@@ -180,7 +186,7 @@ fun AppNavigation(
             }
         }
         entry<Library> {
-            LibraryScreen()
+            LibraryScreen(scheduler, settings)
         }
 
         entry<Profile> {
@@ -275,7 +281,7 @@ private fun CatalogTrack(
             TextButton(onClick = onBack) { Text(stringResource(R.string.catalog_back)) }
             val failure = error
             if (failure == null) {
-                Text(stringResource(R.string.loading))
+                Text(stringResource(SearchR.string.loading))
             } else {
                 CatalogErrorContent(error = failure, onRetry = { attempt++ })
             }

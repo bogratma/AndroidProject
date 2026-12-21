@@ -18,7 +18,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import com.simpleplayer.R
-import com.simpleplayer.data.model.Track
+import com.simpleplayer.search.domain.Track
 import com.simpleplayer.ui.theme.MusicTheme
 import com.simpleplayer.ui.theme.ScreenSizes
 

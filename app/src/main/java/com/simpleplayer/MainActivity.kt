@@ -17,7 +17,23 @@ import com.simpleplayer.navigation.AppNavigation
 import com.simpleplayer.navigation.getDeepLinkStack
 import com.simpleplayer.ui.theme.MusicTheme
 
+import androidx.activity.viewModels
+import com.simpleplayer.data.sync.SyncScheduler
+import com.simpleplayer.search.domain.SearchSettings
+import com.simpleplayer.search.domain.TrackRepository
+import com.simpleplayer.ui.search.SearchViewModel
+import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
+import kotlinx.coroutines.flow.Flow
+
+@AndroidEntryPoint
 class MainActivity : ComponentActivity() {
+    @Inject lateinit var repository: TrackRepository
+    @Inject lateinit var settings: SearchSettings
+    @Inject lateinit var network: Flow<Boolean>
+    @Inject internal lateinit var scheduler: SyncScheduler
+    private val searchViewModel by viewModels<SearchViewModel>()
+
     private var pendingDeepLinkStack by mutableStateOf<List<NavKey>?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -33,6 +49,7 @@ class MainActivity : ComponentActivity() {
                     color = MaterialTheme.colorScheme.background
                 ) {
                     AppNavigation(
+                        searchViewModel, repository, scheduler, settings, network,
                         deepLinkStack = pendingDeepLinkStack,
                         onDeepLinkHandled = {
                             pendingDeepLinkStack = null
