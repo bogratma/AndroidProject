@@ -1,7 +1,7 @@
 package com.simpleplayer.data.local
 
-import com.simpleplayer.data.model.Track
-import com.simpleplayer.data.remote.CatalogException
+import com.simpleplayer.search.domain.Track
+import com.simpleplayer.search.domain.CatalogException
 import com.simpleplayer.data.remote.CatalogRemote
 import com.simpleplayer.data.remote.TrackPage
 import kotlinx.coroutines.flow.first

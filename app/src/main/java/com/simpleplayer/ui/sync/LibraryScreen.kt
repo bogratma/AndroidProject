@@ -32,7 +32,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.simpleplayer.R
-import com.simpleplayer.data.settings.CatalogSettings
+import com.simpleplayer.search.R as SearchR
+import com.simpleplayer.search.domain.SearchSettings
 import com.simpleplayer.data.sync.CatalogSyncWorker
 import com.simpleplayer.data.sync.SyncScheduler
 import com.simpleplayer.data.sync.SyncStatus
@@ -41,10 +42,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 @Composable
-internal fun LibraryScreen() {
+internal fun LibraryScreen(scheduler: SyncScheduler, settings: SearchSettings) {
     val context = LocalContext.current
-    val scheduler = remember(context) { SyncScheduler(context) }
-    val settings = remember(context) { CatalogSettings(context) }
     val nextQuery by settings.syncQuery.collectAsStateWithLifecycle(initialValue = null)
     val task by scheduler.task.collectAsStateWithLifecycle(initialValue = null)
     val scope = rememberCoroutineScope()
@@ -159,6 +158,6 @@ internal fun LibraryScreen() {
 @Composable
 private fun targetLabel(text: String, ascending: Boolean): String {
     val name = if (text.isEmpty()) stringResource(R.string.sync_general) else "«$text»"
-    val sort = stringResource(if (ascending) R.string.sort_ascending else R.string.sort_descending)
+    val sort = stringResource(if (ascending) SearchR.string.sort_ascending else SearchR.string.sort_descending)
     return "$name · $sort"
 }

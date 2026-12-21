@@ -1,8 +1,8 @@
 package com.simpleplayer.data.remote.jamendo
 
-import com.simpleplayer.data.model.Track
-import com.simpleplayer.data.remote.CatalogError
-import com.simpleplayer.data.remote.CatalogException
+import com.simpleplayer.search.domain.Track
+import com.simpleplayer.search.domain.CatalogError
+import com.simpleplayer.search.domain.CatalogException
 import com.simpleplayer.data.remote.CatalogRemote
 import com.simpleplayer.data.remote.TrackPage
 import com.simpleplayer.data.remote.jamendo.dto.JamendoResponse
@@ -35,7 +35,7 @@ private const val RETRY_DELAY_MILLIS = 250L
 private const val DEFAULT_RATE_LIMIT_WAIT_MILLIS = 30_000L
 private const val MAX_ERROR_BODY_BYTES = 8_192L
 
-internal class JamendoDataSource private constructor(private val api: JamendoApi) : CatalogRemote {
+internal class JamendoDataSource @javax.inject.Inject constructor(private val api: JamendoApi) : CatalogRemote {
     override suspend fun search(query: String, ascending: Boolean, offset: Int, limit: Int): TrackPage {
         val phrase = query.trim()
         val titleQuery = phrase.split(' ').maxByOrNull(String::length)?.takeIf(String::isNotEmpty)
@@ -118,12 +118,12 @@ internal class JamendoDataSource private constructor(private val api: JamendoApi
         private val json = Json { ignoreUnknownKeys = true }
         private val retryableStatuses = setOf(HTTP_BAD_GATEWAY, HTTP_UNAVAILABLE, HTTP_GATEWAY_TIMEOUT)
 
-        fun create(
+        fun createApi(
             baseUrl: String = "https://api.jamendo.com/v3.0/",
             clientId: String,
             bearerToken: () -> String? = { null },
             timeoutMillis: Long = 10_000
-        ): JamendoDataSource {
+        ): JamendoApi {
             val base = baseUrl.toHttpUrl()
             val client = OkHttpClient.Builder()
                 .retryOnConnectionFailure(false)
@@ -133,13 +133,12 @@ internal class JamendoDataSource private constructor(private val api: JamendoApi
                 .readTimeout(timeoutMillis, TimeUnit.MILLISECONDS)
                 .addInterceptor(JamendoAuthInterceptor(base, clientId, bearerToken))
                 .build()
-            val api = Retrofit.Builder()
+            return Retrofit.Builder()
                 .baseUrl(base)
                 .client(client)
                 .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
                 .build()
                 .create(JamendoApi::class.java)
-            return JamendoDataSource(api)
         }
 
         private fun readJamendoErrorCode(body: ResponseBody?): Int? {

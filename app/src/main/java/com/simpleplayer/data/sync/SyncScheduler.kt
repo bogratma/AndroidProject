@@ -9,9 +9,11 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.workDataOf
-import com.simpleplayer.data.local.CatalogDatabase
+import com.simpleplayer.data.local.SyncTaskDao
+import dagger.hilt.android.qualifiers.ApplicationContext
+import javax.inject.Inject
 import com.simpleplayer.data.local.entity.SyncTaskEntity
-import com.simpleplayer.data.repository.CatalogQuery
+import com.simpleplayer.search.domain.CatalogQuery
 import java.util.UUID
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
@@ -23,10 +25,12 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 
-internal class SyncScheduler(context: Context) {
+internal class SyncScheduler @Inject constructor(
+    @ApplicationContext context: Context,
+    private val dao: SyncTaskDao
+) {
     private val appContext = context.applicationContext
     private val manager = WorkManager.getInstance(appContext)
-    private val dao = CatalogDatabase.get(appContext).syncTasks()
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val task = manager.getWorkInfosForUniqueWorkFlow(WORK_NAME).flatMapLatest { infos ->

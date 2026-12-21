@@ -23,5 +23,5 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "SimplePlayer"
-include(":app")
+include(":app", ":feature:search", ":core:ui")
  

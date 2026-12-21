@@ -1,8 +1,8 @@
 package com.simpleplayer.data.remote.jamendo
 
-import com.simpleplayer.data.model.Track
-import com.simpleplayer.data.remote.CatalogError
-import com.simpleplayer.data.remote.CatalogException
+import com.simpleplayer.search.domain.Track
+import com.simpleplayer.search.domain.CatalogError
+import com.simpleplayer.search.domain.CatalogException
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -172,7 +172,7 @@ class JamendoDataSourceTest {
     }
 
     private fun source(server: MockWebServer, timeoutMillis: Long = 2_000) =
-        JamendoDataSource.create(server.url("/v3.0/").toString(), "test-client", { "test-token" }, timeoutMillis)
+        JamendoDataSource(JamendoDataSource.createApi(server.url("/v3.0/").toString(), "test-client", { "test-token" }, timeoutMillis))
 
     private suspend fun failure(block: suspend () -> Any): CatalogException {
         try {

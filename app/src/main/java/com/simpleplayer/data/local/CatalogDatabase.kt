@@ -1,8 +1,6 @@
 package com.simpleplayer.data.local
 
-import android.content.Context
 import androidx.room.Database
-import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
@@ -24,14 +22,6 @@ internal abstract class CatalogDatabase : RoomDatabase() {
     abstract fun syncTasks(): SyncTaskDao
 
     companion object {
-        @Volatile private var instance: CatalogDatabase? = null
-
-        fun get(context: Context): CatalogDatabase = instance ?: synchronized(this) {
-            instance ?: Room.databaseBuilder(
-                context.applicationContext, CatalogDatabase::class.java, "catalog.db"
-            ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).build().also { instance = it }
-        }
-
         val MIGRATION_3_4 = object : Migration(3, 4) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE sync_tasks ADD COLUMN searchText TEXT")

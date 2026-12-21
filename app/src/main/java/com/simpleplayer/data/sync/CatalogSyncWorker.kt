@@ -4,20 +4,24 @@ import android.content.Context
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
-import com.simpleplayer.data.local.CatalogDatabase
+import com.simpleplayer.data.local.SyncTaskDao
 import com.simpleplayer.data.local.entity.SyncTaskEntity
-import com.simpleplayer.data.remote.CatalogError
-import com.simpleplayer.data.remote.CatalogException
-import com.simpleplayer.data.repository.CatalogQuery
-import com.simpleplayer.data.repository.TrackRepository
+import com.simpleplayer.search.domain.CatalogError
+import com.simpleplayer.search.domain.CatalogException
+import com.simpleplayer.search.domain.CatalogQuery
+import com.simpleplayer.search.domain.TrackRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 
-internal class CatalogSyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
-    private val dao = CatalogDatabase.get(context).syncTasks()
+internal class CatalogSyncWorker(
+    context: Context,
+    params: WorkerParameters,
+    private val dao: SyncTaskDao,
+    private val repository: TrackRepository
+) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result {
         val taskId = id.toString()
@@ -48,7 +52,7 @@ internal class CatalogSyncWorker(context: Context, params: WorkerParameters) : C
             dao.update(taskId, SyncStatus.RUNNING, 0, attempt)
             setProgress(workDataOf("percent" to 0))
             SyncNotifications(applicationContext).show(SyncStatus.RUNNING)
-            TrackRepository.get(applicationContext).refresh(query) {
+            repository.refresh(query) {
                 dao.update(taskId, SyncStatus.RUNNING, 50, attempt)
                 setProgress(workDataOf("percent" to 50))
                 SyncNotifications(applicationContext).show(SyncStatus.RUNNING, 50)
